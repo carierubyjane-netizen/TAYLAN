@@ -2,60 +2,51 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 
 import {
-  getAuth,
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  GoogleAuthProvider,
-  signInWithPopup,
-  updateProfile,
-  setPersistence,
-  browserLocalPersistence,
-  browserSessionPersistence,
-  sendPasswordResetEmail
+    getAuth,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    GoogleAuthProvider,
+    signInWithPopup,
+    updateProfile,
+    sendPasswordResetEmail,
+    setPersistence,
+    browserLocalPersistence,
+    browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-
-// ======================================
-// FIREBASE CONFIGURATION
-// ======================================
+// =====================================
+// TAYLAN CONFIGURATION
+// =====================================
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCxYgyvC6XZRqAMeMmHuKmNYppiAhiWBDw",
-  authDomain: "tylan-c7472.firebaseapp.com",
-  projectId: "tylan-c7472",
-  storageBucket: "tylan-c7472.firebasestorage.app",
-  messagingSenderId: "560233920151",
-  appId: "1:560233920151:web:b19df6cc872e7b1bb29bd2",
-  measurementId: "G-PCNV9J428L"
+    apiKey: "AIzaSyCxYgyvC6XZRqAMeMmHuKmNYppiAhiWBDw",
+    authDomain: "tylan-c7472.firebaseapp.com",
+    projectId: "tylan-c7472",
+    storageBucket: "tylan-c7472.firebasestorage.app",
+    messagingSenderId: "560233920151",
+    appId: "1:560233920151:web:b19df6cc872e7b1bb29bd2",
+    measurementId: "G-PCNV9J428L"
 };
 
-
-// ======================================
-// REDIRECT DESTINATION
-// CHANGE THIS TO YOUR ACTUAL LANDING PAGE
-// ======================================
-
+// Redirect destination after successful authentication
 const REDIRECT_URL =
-  "https://YOUR-TAYLAN-LANDING-PAGE.vercel.app/";
+    "https://sites.google.com/view/jian-carla-taylan/home";
 
-
-// ======================================
+// =====================================
 // INITIALIZE FIREBASE
-// ======================================
+// =====================================
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
-
 googleProvider.setCustomParameters({
-  prompt: "select_account"
+    prompt: "select_account"
 });
 
-
-// ======================================
-// ELEMENTS
-// ======================================
+// =====================================
+// HTML ELEMENTS
+// =====================================
 
 const authForm = document.getElementById("authForm");
 
@@ -82,323 +73,301 @@ const rememberMe = document.getElementById("rememberMe");
 const togglePassword = document.getElementById("togglePassword");
 const forgotPassword = document.getElementById("forgotPassword");
 
+// =====================================
+// AUTHENTICATION MODE
+// =====================================
+
 let isSignup = true;
-let isProcessing = false;
+let isLoading = false;
 
+function setMessage(text, type = "error") {
+    if (!message) return;
 
-// ======================================
-// MESSAGE SYSTEM
-// ======================================
-
-function showMessage(text, type = "error") {
-  message.textContent = text;
-  message.className = `message ${type}`;
+    message.textContent = text;
+    message.className = `message ${type}`;
+    message.style.display = "block";
 }
 
 function clearMessage() {
-  message.textContent = "";
-  message.className = "message";
+    if (!message) return;
+
+    message.textContent = "";
+    message.style.display = "none";
 }
 
+function setLoading(loading, button = submitBtn) {
+    isLoading = loading;
 
-// ======================================
-// LOADING STATE
-// ======================================
+    if (submitBtn) submitBtn.disabled = loading;
+    if (googleBtn) googleBtn.disabled = loading;
 
-function setLoading(loading, text = "") {
-  isProcessing = loading;
-
-  submitBtn.disabled = loading;
-  googleBtn.disabled = loading;
-
-  if (loading) {
-    submitBtn.textContent = text || "PLEASE WAIT...";
-    googleBtn.textContent = "PLEASE WAIT...";
-  } else {
-    updateButtonText();
-    googleBtn.innerHTML = `
-      <img
-        src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-        alt="">
-      CONTINUE WITH GOOGLE
-    `;
-  }
+    if (button && loading) {
+        button.dataset.originalText = button.textContent;
+        button.textContent = "PLEASE WAIT...";
+    } else if (button && button.dataset.originalText) {
+        button.textContent = button.dataset.originalText;
+    }
 }
 
-
-// ======================================
-// UPDATE FORM MODE
-// ======================================
-
-function updateButtonText() {
-  submitBtn.textContent = isSignup
-    ? "CREATE ACCOUNT"
-    : "SIGN IN";
+function redirectUser() {
+    window.location.replace(REDIRECT_URL);
 }
 
-function switchMode(signup) {
-  if (isProcessing) return;
+// =====================================
+// ERROR MESSAGES
+// =====================================
 
-  isSignup = signup;
+function getFriendlyError(error) {
+    switch (error.code) {
+        case "auth/email-already-in-use":
+            return "This email is already registered. Please sign in.";
 
-  clearMessage();
+        case "auth/invalid-email":
+            return "Please enter a valid email address.";
 
-  signupTab.classList.toggle("active", isSignup);
-  loginTab.classList.toggle("active", !isSignup);
+        case "auth/weak-password":
+            return "Your password must contain at least 6 characters.";
 
-  nameField.style.display = isSignup ? "block" : "none";
-  nameInput.required = isSignup;
+        case "auth/user-not-found":
+        case "auth/wrong-password":
+        case "auth/invalid-credential":
+            return "Incorrect email or password.";
 
-  formOptions.style.display = isSignup ? "none" : "flex";
+        case "auth/popup-closed-by-user":
+            return "Google sign-in was cancelled.";
 
-  if (isSignup) {
-    formHeading.innerHTML = "Create your<br>account.";
-    formDescription.textContent =
-      "Begin your journey into timeless elegance. Join TAYLAN and discover the art of adornment.";
+        case "auth/popup-blocked":
+            return "Your browser blocked the Google sign-in popup.";
 
-    passwordInput.autocomplete = "new-password";
-  } else {
-    formHeading.innerHTML = "Welcome<br>back.";
-    formDescription.textContent =
-      "Your journey with TAYLAN continues. Sign in to access your account.";
+        case "auth/network-request-failed":
+            return "Network error. Please check your internet connection.";
 
-    passwordInput.autocomplete = "current-password";
-  }
+        case "auth/too-many-requests":
+            return "Too many attempts. Please try again later.";
 
-  updateButtonText();
+        case "auth/unauthorized-domain":
+            return "This website domain is not authorized in Firebase.";
+
+        case "auth/operation-not-allowed":
+            return "This sign-in method is not enabled in Firebase.";
+
+        default:
+            return error.message || "Something went wrong. Please try again.";
+    }
 }
 
-signupTab.addEventListener("click", () => switchMode(true));
-loginTab.addEventListener("click", () => switchMode(false));
+// =====================================
+// SWITCH SIGNUP / LOGIN
+// =====================================
 
+function switchMode(signupMode) {
+    if (isLoading) return;
 
-// ======================================
-// PASSWORD VISIBILITY
-// ======================================
+    isSignup = signupMode;
+    clearMessage();
 
-togglePassword.addEventListener("click", () => {
-  const visible = passwordInput.type === "text";
+    if (signupTab) signupTab.classList.toggle("active", isSignup);
+    if (loginTab) loginTab.classList.toggle("active", !isSignup);
 
-  passwordInput.type = visible ? "password" : "text";
-  togglePassword.textContent = visible ? "SHOW" : "HIDE";
+    if (nameField) {
+        nameField.style.display = isSignup ? "block" : "none";
+    }
+
+    if (nameInput) {
+        nameInput.required = isSignup;
+    }
+
+    if (formOptions) {
+        formOptions.style.display = isSignup ? "none" : "flex";
+    }
+
+    if (formHeading) {
+        formHeading.textContent = isSignup
+            ? "Create Your Account"
+            : "Welcome Back";
+    }
+
+    if (formDescription) {
+        formDescription.textContent = isSignup
+            ? "Join TAYLAN and discover timeless elegance."
+            : "Sign in to continue your TAYLAN experience.";
+    }
+
+    if (submitBtn) {
+        submitBtn.textContent = isSignup
+            ? "CREATE ACCOUNT"
+            : "SIGN IN";
+    }
+}
+
+signupTab?.addEventListener("click", () => switchMode(true));
+loginTab?.addEventListener("click", () => switchMode(false));
+
+// =====================================
+// EMAIL SIGNUP AND LOGIN
+// =====================================
+
+authForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (isLoading) return;
+
+    clearMessage();
+
+    const name = nameInput?.value.trim() || "";
+    const email = emailInput?.value.trim() || "";
+    const password = passwordInput?.value || "";
+
+    if (!email || !password) {
+        setMessage("Please complete all required fields.");
+        return;
+    }
+
+    if (isSignup && !name) {
+        setMessage("Please enter your full name.");
+        return;
+    }
+
+    if (password.length < 6) {
+        setMessage("Password must contain at least 6 characters.");
+        return;
+    }
+
+    setLoading(true);
+
+    try {
+        if (isSignup) {
+            await setPersistence(auth, browserLocalPersistence);
+
+            const userCredential =
+                await createUserWithEmailAndPassword(
+                    auth,
+                    email,
+                    password
+                );
+
+            await updateProfile(userCredential.user, {
+                displayName: name
+            });
+
+            setMessage(
+                "Your TAYLAN account has been created successfully!",
+                "success"
+            );
+
+        } else {
+            const persistence = rememberMe?.checked
+                ? browserLocalPersistence
+                : browserSessionPersistence;
+
+            await setPersistence(auth, persistence);
+
+            await signInWithEmailAndPassword(
+                auth,
+                email,
+                password
+            );
+
+            setMessage(
+                "Login successful! Welcome back.",
+                "success"
+            );
+        }
+
+        setTimeout(redirectUser, 1000);
+
+    } catch (error) {
+        console.error("Authentication error:", error);
+        setMessage(getFriendlyError(error));
+
+        setLoading(false);
+    }
 });
 
+// =====================================
+// GOOGLE SIGN-IN
+// =====================================
 
-// ======================================
-// REDIRECT AFTER SUCCESS
-// ======================================
+googleBtn?.addEventListener("click", async () => {
+    if (isLoading) return;
 
-function redirectAfterSuccess() {
-  showMessage("Authentication successful. Welcome to TAYLAN!", "success");
+    clearMessage();
+    setLoading(true, googleBtn);
 
-  setTimeout(() => {
-    window.location.replace(REDIRECT_URL);
-  }, 900);
-}
+    try {
+        await setPersistence(auth, browserLocalPersistence);
 
+        await signInWithPopup(auth, googleProvider);
 
-// ======================================
-// ERROR HANDLING
-// ======================================
-
-function getErrorMessage(error) {
-  switch (error.code) {
-
-    case "auth/email-already-in-use":
-      return "This email is already registered. Please sign in.";
-
-    case "auth/invalid-email":
-      return "Please enter a valid email address.";
-
-    case "auth/weak-password":
-      return "Your password must contain at least 6 characters.";
-
-    case "auth/user-not-found":
-    case "auth/invalid-credential":
-    case "auth/wrong-password":
-      return "Incorrect email or password.";
-
-    case "auth/user-disabled":
-      return "This account has been disabled.";
-
-    case "auth/popup-closed-by-user":
-      return "Google sign-in was cancelled.";
-
-    case "auth/popup-blocked":
-      return "Your browser blocked the Google sign-in popup. Allow popups and try again.";
-
-    case "auth/cancelled-popup-request":
-      return "A sign-in request is already in progress.";
-
-    case "auth/network-request-failed":
-      return "Network error. Please check your internet connection.";
-
-    case "auth/too-many-requests":
-      return "Too many attempts. Please try again later.";
-
-    case "auth/unauthorized-domain":
-      return "This website domain is not authorized in Firebase.";
-
-    case "auth/operation-not-allowed":
-      return "This sign-in method is not enabled in Firebase.";
-
-    default:
-      console.error("Firebase error:", error);
-      return "Something went wrong. Please try again.";
-  }
-}
-
-
-// ======================================
-// EMAIL AND PASSWORD AUTHENTICATION
-// ======================================
-
-authForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  if (isProcessing) return;
-
-  clearMessage();
-
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
-  const fullName = nameInput.value.trim();
-
-  if (!email || !password) {
-    showMessage("Please complete all required fields.");
-    return;
-  }
-
-  if (isSignup && !fullName) {
-    showMessage("Please enter your full name.");
-    return;
-  }
-
-  if (password.length < 6) {
-    showMessage("Password must contain at least 6 characters.");
-    return;
-  }
-
-  setLoading(true, isSignup ? "CREATING ACCOUNT..." : "SIGNING IN...");
-
-  try {
-
-    // Choose persistence before authentication.
-    await setPersistence(
-      auth,
-      rememberMe.checked || isSignup
-        ? browserLocalPersistence
-        : browserSessionPersistence
-    );
-
-    if (isSignup) {
-
-      // CREATE ACCOUNT
-      const userCredential =
-        await createUserWithEmailAndPassword(
-          auth,
-          email,
-          password
+        setMessage(
+            "Google sign-in successful! Welcome to TAYLAN.",
+            "success"
         );
 
-      // SAVE USER NAME
-      await updateProfile(userCredential.user, {
-        displayName: fullName
-      });
+        setTimeout(redirectUser, 1000);
 
-      redirectAfterSuccess();
+    } catch (error) {
+        console.error("Google sign-in error:", error);
+        setMessage(getFriendlyError(error));
 
-    } else {
-
-      // LOGIN
-      await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
-
-      redirectAfterSuccess();
-
+        setLoading(false, googleBtn);
     }
-
-  } catch (error) {
-    showMessage(getErrorMessage(error));
-    setLoading(false);
-  }
 });
 
+// =====================================
+// SHOW / HIDE PASSWORD
+// =====================================
 
-// ======================================
-// GOOGLE SIGN-IN
-// ======================================
+togglePassword?.addEventListener("click", () => {
+    if (!passwordInput) return;
 
-googleBtn.addEventListener("click", async () => {
+    const isPassword = passwordInput.type === "password";
 
-  if (isProcessing) return;
+    passwordInput.type = isPassword ? "text" : "password";
 
-  clearMessage();
-
-  setLoading(true, "CONNECTING TO GOOGLE...");
-
-  try {
-
-    await setPersistence(auth, browserLocalPersistence);
-
-    const result = await signInWithPopup(
-      auth,
-      googleProvider
-    );
-
-    // Google authentication succeeded.
-    // Redirect only after Firebase confirms success.
-    if (result.user) {
-      redirectAfterSuccess();
-    }
-
-  } catch (error) {
-    showMessage(getErrorMessage(error));
-    setLoading(false);
-  }
-
+    togglePassword.textContent = isPassword ? "HIDE" : "SHOW";
 });
 
-
-// ======================================
+// =====================================
 // FORGOT PASSWORD
-// ======================================
+// =====================================
 
-forgotPassword.addEventListener("click", async () => {
+forgotPassword?.addEventListener("click", async (event) => {
+    event.preventDefault();
 
-  if (isProcessing) return;
+    if (isLoading) return;
 
-  clearMessage();
+    clearMessage();
 
-  const email = emailInput.value.trim();
+    const email = emailInput?.value.trim() || "";
 
-  if (!email) {
-    showMessage("Enter your email address first.");
-    emailInput.focus();
-    return;
-  }
+    if (!email) {
+        setMessage("Enter your email address first.");
+        emailInput?.focus();
+        return;
+    }
 
-  try {
+    setLoading(true);
 
-    await sendPasswordResetEmail(auth, email);
+    try {
+        await sendPasswordResetEmail(auth, email);
 
-    showMessage(
-      "Password reset instructions have been sent if this email is registered.",
-      "success"
-    );
+        setMessage(
+            "Password reset instructions have been sent to your email.",
+            "success"
+        );
 
-  } catch (error) {
-    showMessage(getErrorMessage(error));
-  }
+    } catch (error) {
+        console.error("Password reset error:", error);
+        setMessage(getFriendlyError(error));
 
+    } finally {
+        setLoading(false);
+    }
 });
 
-
-// ======================================
-// INITIAL FORM STATE
-// ======================================
+// =====================================
+// INITIAL PAGE STATE
+// =====================================
 
 switchMode(true);
